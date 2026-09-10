@@ -23,6 +23,7 @@ from compression_cli_common import (
     build_sz3_decompress_command,
     build_tthresh_decompress_command,
     build_zfp_decompress_command,
+    compute_psnr as compute_array_psnr,
     get_sz3_dtype_args,
     run_command,
 )
@@ -414,21 +415,7 @@ def compute_psnr(pred_flat: np.ndarray, gt_flat: np.ndarray) -> float:
     if pred_flat.shape != gt_flat.shape:
         raise ValueError(f"PSNR shape mismatch: pred={pred_flat.shape}, gt={gt_flat.shape}")
 
-    diff = np.asarray(pred_flat, dtype=np.float64) - np.asarray(gt_flat, dtype=np.float64)
-    if int(diff.size) <= 0:
-        return float("nan")
-
-    mse = float(np.mean(diff * diff))
-    if mse <= 0.0:
-        return float("inf")
-
-    gt_min = float(np.min(gt_flat))
-    gt_max = float(np.max(gt_flat))
-    data_range = gt_max - gt_min
-    if (not np.isfinite(data_range)) or data_range <= 0.0:
-        data_range = max(abs(gt_min), abs(gt_max)) + 1e-12
-
-    return float(10.0 * math.log10((data_range * data_range) / (mse + 1e-12)))
+    return compute_array_psnr(gt_flat, pred_flat)
 
 
 def select_timesteps(timestamp: int | None, timestamps: str, total_t: int) -> list[int]:

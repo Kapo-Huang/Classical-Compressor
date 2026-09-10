@@ -225,3 +225,31 @@ pytest src/tests
 - 本仓库不再包含 INR 训练/推理能力。
 - 构建目录、输出目录和压缩产物默认视为本地产物，不再纳入版本控制。
 - 三个压缩器目录仍保留完整上游源码树，便于后续编译、比对和二次开发。
+
+
+## VarExpert-compatible target PSNR search
+
+`src/search_target_psnr.py` computes PSNR with the same formula used by
+`VarExpert-INR/src/var_expert_inr/evaluation/metrics.py`. Each target
+variable must independently fall inside the requested inclusive PSNR interval.
+The default data root is the adjacent `VarExpert-INR/data/Volume` directory.
+
+Run one command per compressor from PowerShell:
+
+```powershell
+& 'D:\Anaconda3\envs\realpde\python.exe' .\src\search_target_psnr.py --method sz3 --datasets ionization,combustion --ionization-target-psnr 51.9830 --ionization-tolerance 2 --combustion-target-psnr 43.07 --combustion-tolerance 2 --output-root .\runs\target_psnr_search\sz3
+```
+
+```powershell
+& 'D:\Anaconda3\envs\realpde\python.exe' .\src\search_target_psnr.py --method zfp --datasets ionization,combustion --ionization-target-psnr 51.9830 --ionization-tolerance 2 --combustion-target-psnr 43.07 --combustion-tolerance 2 --output-root .\runs\target_psnr_search\zfp
+```
+
+```powershell
+& 'D:\Anaconda3\envs\realpde\python.exe' .\src\search_target_psnr.py --method tthresh --datasets ionization,combustion --ionization-target-psnr 51.9830 --ionization-tolerance 2 --combustion-target-psnr 43.07 --combustion-tolerance 2 --output-root .\runs\target_psnr_search\tthresh
+```
+
+Each successful command creates 5 Ionization and 13 Combustion compressed
+files. Reconstruction files and rejected compressed candidates are removed
+immediately; only small JSON state/summary files and native logs are retained
+outside the two artifact directories. Use `--force` to discard matching
+saved search state and repeat the selected method.

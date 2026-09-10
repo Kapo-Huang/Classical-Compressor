@@ -15,6 +15,7 @@ from compression_cli_common import (
     build_result,
     build_sz3_compress_command,
     build_tthresh_command,
+    compute_psnr,
     build_zfp_compress_command,
     compute_metrics,
     get_zfp_dtype_flag,
@@ -37,7 +38,24 @@ def test_compute_metrics_uses_full_range_psnr():
     assert metrics["rmse"] == pytest.approx(0.5)
     assert metrics["max_error"] == pytest.approx(1.0)
     assert metrics["data_range"] == pytest.approx(3.0)
-    assert metrics["measured_psnr"] == pytest.approx(20.0 * math.log10(3.0 / 0.5))
+    expected = 10.0 * math.log10((3.0**2) / (0.25 + 1.0e-12))
+    assert metrics["measured_psnr"] == pytest.approx(expected)
+
+
+def test_compute_psnr_matches_varexpert_constant_field_fallback():
+    original = np.full((4,), 2.0, dtype=np.float32)
+    reconstructed = np.array([2.0, 2.0, 2.0, 1.0], dtype=np.float32)
+
+    expected = 10.0 * math.log10(((2.0 + 1.0e-12) ** 2) / (0.25 + 1.0e-12))
+
+    assert compute_psnr(original, reconstructed) == pytest.approx(expected)
+    assert compute_metrics(original, reconstructed)["measured_psnr"] == pytest.approx(expected)
+
+
+def test_compute_psnr_returns_infinity_for_exact_reconstruction():
+    values = np.array([-1.0, 0.0, 1.0], dtype=np.float32)
+
+    assert compute_psnr(values, values) == float("inf")
 
 
 def test_tthresh_native_psnr_applies_half_range_offset():

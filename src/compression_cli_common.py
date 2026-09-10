@@ -15,6 +15,7 @@ import yaml
 
 
 TTHRESH_PSNR_OFFSET = 20.0 * math.log10(2.0)
+PSNR_EPS = 1.0e-12
 
 
 @dataclass(frozen=True)
@@ -304,6 +305,33 @@ def get_zfp_dtype_flag(dtype: np.dtype[Any] | type[np.generic]) -> tuple[str, st
     return mapping[dtype_obj]
 
 
+def compute_psnr_from_mse(data_range: float, mse: float) -> float:
+    if mse <= 0.0:
+        return float("inf")
+    return float(10.0 * math.log10((data_range**2) / (mse + PSNR_EPS)))
+
+
+def compute_psnr(original: np.ndarray, reconstructed: np.ndarray) -> float:
+    """Compute PSNR with the same definition as VarExpert-INR evaluation."""
+    original_f64 = np.asarray(original, dtype=np.float64)
+    reconstructed_f64 = np.asarray(reconstructed, dtype=np.float64)
+    if original_f64.shape != reconstructed_f64.shape:
+        raise ValueError(
+            f"shape mismatch: original {original_f64.shape} vs reconstructed {reconstructed_f64.shape}"
+        )
+    if original_f64.size <= 0:
+        return float("nan")
+
+    mse = float(np.mean((original_f64 - reconstructed_f64) ** 2))
+    if mse <= 0.0:
+        return float("inf")
+
+    data_range = float(np.max(original_f64) - np.min(original_f64))
+    if data_range <= 0.0:
+        data_range = float(np.max(np.abs(original_f64))) + PSNR_EPS
+    return compute_psnr_from_mse(data_range, mse)
+
+
 def compute_metrics(original: np.ndarray, reconstructed: np.ndarray) -> dict[str, float]:
     original_f64 = np.asarray(original, dtype=np.float64)
     reconstructed_f64 = np.asarray(reconstructed, dtype=np.float64)
@@ -318,12 +346,7 @@ def compute_metrics(original: np.ndarray, reconstructed: np.ndarray) -> dict[str
     max_error = float(np.max(np.abs(diff))) if diff.size else 0.0
     data_range = float(np.max(original_f64) - np.min(original_f64)) if original_f64.size else 0.0
 
-    if mse == 0.0:
-        measured_psnr = float("inf")
-    elif data_range == 0.0:
-        measured_psnr = float("-inf")
-    else:
-        measured_psnr = float(20.0 * math.log10(data_range / rmse))
+    measured_psnr = compute_psnr(original_f64, reconstructed_f64)
 
     return {
         "measured_psnr": measured_psnr,
